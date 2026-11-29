@@ -1,0 +1,50 @@
+# NOTES - Stage 1 (single agent)
+
+## Status
+`npm run build` passes and `npm test` passes (21 tests). Installed: typescript 7.0.2, vite 8.4.0, vitest 5.1.2.
+
+| Definition of done | How it was checked |
+|---|---|
+| 1. `npm run dev` playable, no console errors | Browser, no console errors |
+| 2. Arrows, A/D, Space, P | Browser with scripted key events |
+| 3. Collision unit tests | `physics.test.ts` |
+| 4. Two levels from JSON | Both rendered in the browser |
+| 5. Win and lose screens, Enter restarts | Browser; win screens reached with levels temporarily cut to one brick, then restored |
+| 6. Build and test pass | Run after the levels were restored |
+
+Not checked: a full human playthrough (game feel, difficulty, clearing a real level).
+
+## What broke
+- The first session's auto mode classifier denied `npm install` twice ("Destructive or Unwanted Actions"),
+  once inside a combined setup command and once alone. It succeeded after the user asked to execute the plan.
+- Background browser tabs throttle `requestAnimationFrame` to about 1-2 fps, and the 0.25 s frame cap then
+  slows the game down. Timing checks stepped the frames from a script. A stage 4 QA agent needs the same
+  approach or a visible tab.
+
+## Spec ambiguities and the decisions taken (no contract changes)
+| Gap | Decision |
+|---|---|
+| No "ball waiting" flag in `GameState` | Zero velocity means resting on the paddle |
+| No bricks-destroyed counter | Destroyed bricks stay in the array with `hp: 0`; speed is derived from their count |
+| Does the speed-up carry across levels or lives? | Resets per level, not on life loss |
+| `InputState` has no Enter, but Enter restarts | `input.ts` returns `confirm` beside `InputState`; `main.ts` handles it |
+| `launch` / `pause`: held or pressed? | One-shot presses; key repeat ignored |
+| Unit of `dt` | Seconds |
+| `update` is pure and cannot load levels | `main.ts` loads levels |
+| What "win" means with two levels | Enter after level 1 loads level 2, keeping score and lives; after the last level or a loss, Enter restarts at level 1 |
+| How to leave the menu | Space or Enter |
+| Launch angle | 20 degrees right of vertical |
+| Center paddle hit goes straight up (spec) | Kept; the ball can loop vertically until the paddle moves |
+| Ball touching the paddle's lower half | Falls through and is lost |
+| Brick colors not specified | By hp: 1 `#4fc3f7`, 2 `#ffb74d`, 3 `#e57373` |
+| Shared files have no owner (config, `types.ts`, `constants.ts`, this file) | Treated as orchestrator-owned |
+| "Catch the occasional power-up" vs powerups being phase 2 | Not built; the loader copies `powerUp` onto bricks, level 2 defines three |
+| No test file owned by `levels` | Loader has runtime validation, no unit tests |
+| Blank lines in the GAME.md contract block hold a single space | Copied as is, so `types.ts` matches exactly |
+
+## Chosen constants (not in the spec)
+Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 4, top 60, side margin 20.
+
+## For stage 3
+`render/hud.ts` imports `LEVELS` from the loader (to tell "next level" from "you win"), and
+`physics`, `loader` and `render` share `src/constants.ts`. Parallel workers need that file first.

@@ -1,0 +1,65 @@
+[
+  {
+    "id": "T1",
+    "module": "core",
+    "goal": "Create src/core/loop.ts exporting startLoop(update: (dt: number) => void, render: () => void): void, with a fixed 60 Hz timestep (dt = 1/60, in seconds), render on every animation frame and elapsed frame time capped at 0.25 s. Create a minimal src/main.ts that gets the 2D context of canvas #game, throws if it is missing, and runs startLoop with a placeholder update and a black-fill render. It imports no other module, so the build works before they merge.",
+    "dependsOn": [],
+    "doneCheck": "npm run build and npm test exit 0; npm run dev shows a black canvas with no console errors"
+  },
+  {
+    "id": "T2",
+    "module": "core",
+    "goal": "Create src/core/input.ts exporting createKeyboard(target: Window): { read(): { input: InputState; confirm: boolean } }. ArrowLeft/KeyA set left and ArrowRight/KeyD set right while held; a tap shorter than one step still counts once. Space sets launch and KeyP sets pause as one-shot presses (key repeat ignored, cleared by read). Enter/NumpadEnter set confirm the same way. Call preventDefault on game keys, ignore Ctrl/Meta/Alt combinations, and clear all key state on window blur.",
+    "dependsOn": ["T1"],
+    "doneCheck": "npm run build and npm test exit 0; src/core/input.ts exports createKeyboard with this signature, and review confirms each listed key rule (runtime key behaviour is checked in T9)"
+  },
+  {
+    "id": "T3",
+    "module": "levels",
+    "goal": "Create src/levels/level1.json, src/levels/level2.json and src/levels/loader.ts exporting LEVELS: LevelData[] (level1 then level2) and loadLevel: LoadLevelFn. loadLevel returns status 'menu', lives START_LIVES, score 0, levelIndex 0, a centred paddle from the constants, a ball resting on the paddle with zero velocity, and one Brick per '1'..'3' cell with that hp and colorForHp(hp). Brick layout: height 22, gap 4, top 60, side margin 20, column width fitted to the 800 px field. Copy powerUps entries onto their bricks as powerUp (level2 defines at least one). Throw on empty levels, unequal row lengths, unknown characters, more than 14 rows, or a power-up that has an unknown type or no brick. Use only src/constants.ts and src/types.ts.",
+    "dependsOn": ["T1"],
+    "doneCheck": "npm run build and npm test exit 0; node -e \"for (const n of [1,2]) { const l = require('./src/levels/level' + n + '.json'); const w = l.rows[0].length; if (!l.name || l.rows.length > 14 || !l.rows.every(r => r.length === w && /^[.1-3]+$/.test(r)) || !/[1-3]/.test(l.rows.join(''))) process.exit(1) }\" exits 0; review confirms the exports and validation rules"
+  },
+  {
+    "id": "T4",
+    "module": "physics",
+    "goal": "Create src/systems/physics.ts exporting update: UpdateFn (pure, never mutates its input, dt in seconds) and src/systems/physics.test.ts using hand-built GameState fixtures (no loader import). Status: 'menu' plus launch becomes 'playing' without launching; pause toggles 'playing' and 'paused'; 'paused', 'won' and 'lost' do not simulate. While playing, move the paddle by speed*dt and clamp it to the field. Zero ball velocity means resting: the ball follows the paddle centre, and launch sends it upward 20 degrees right of vertical at BALL_SPEED. Move a flying ball in sub-steps no longer than its radius and bounce it off the left, right and top walls. A ball fully below the field costs 1 life and rests on the paddle; at 0 lives status is 'lost'.",
+    "dependsOn": ["T1"],
+    "doneCheck": "npm run build and npm test exit 0; src/systems/physics.test.ts has passing tests named for paddle movement and clamping, pause, launch, each of the three walls, ball lost, last life lost, and input state not mutated"
+  },
+  {
+    "id": "T5",
+    "module": "physics",
+    "goal": "Add paddle and brick collisions to update. A falling ball touching the paddle's upper half bounces upward at an angle proportional to hit offset: centre is straight up, edges are 60 degrees from vertical; lower-half contact falls through. A ball touching a brick with hp > 0 reflects off the side or the top/bottom according to the smaller overlap and is pushed out, hitting at most one brick per sub-step. The brick loses 1 hp.",
+    "dependsOn": ["T4"],
+    "doneCheck": "npm run build and npm test exit 0; passing tests cover paddle centre, left edge and right edge angles, no bounce while moving upward, brick side hit, brick top hit, and a destroyed brick being ignored"
+  },
+  {
+    "id": "T6",
+    "module": "physics",
+    "goal": "Add brick outcomes and speed. A brick still alive after a hit takes colorForHp(newHp). A destroyed brick stays in the array with hp 0 and adds 10 score. Ball speed is BALL_SPEED * min(1.6, 1.02 ^ floor(destroyed / 10)), derived from the count of hp 0 bricks in the current level, applied on launch, paddle bounce and brick destruction. When no brick has hp > 0, status is 'won'.",
+    "dependsOn": ["T5"],
+    "doneCheck": "npm run build and npm test exit 0; passing tests cover hp decrement and colour change, +10 only on destruction, speed at 9, 10 and enough bricks to reach the 1.6x cap, and the win transition"
+  },
+  {
+    "id": "T7",
+    "module": "render",
+    "goal": "Create src/render/hud.ts exporting drawHud: RenderFn. Draw score, lives and level number, plus overlays by status: menu (Space or Enter to start), paused (P to resume), won (Enter for next level while levelIndex < LEVELS.length - 1, otherwise a final win message with Enter to restart), lost (Enter to restart). While playing with zero ball velocity, show 'Space to launch'. Import LEVELS from ../levels/loader. Do not mutate state, and leave the canvas context state restored.",
+    "dependsOn": ["T3"],
+    "doneCheck": "npm run build and npm test exit 0; src/render/hud.ts exports drawHud and review confirms a branch for each listed screen (visual check in T9)"
+  },
+  {
+    "id": "T8",
+    "module": "render",
+    "goal": "Create src/render/draw.ts exporting render: RenderFn. Clear the 800x600 field, draw every brick with hp > 0 in its color, the paddle and the ball, then call drawHud. Bricks with hp 0 are not drawn. Do not mutate state.",
+    "dependsOn": ["T7"],
+    "doneCheck": "npm run build and npm test exit 0; src/render/draw.ts exports render, skips hp 0 bricks and calls drawHud last (visual check in T9)"
+  },
+  {
+    "id": "T9",
+    "module": "core",
+    "goal": "Replace the placeholder in src/main.ts with the real wiring: createKeyboard, startLoop, LEVELS and loadLevel, update, render. Start on level 1 in 'menu'. Each step reads input once. Enter in 'menu' starts play; Enter on 'won' with a further level loads it as 'playing' with the new levelIndex, keeping score and lives; Enter after the last level or on 'lost' loads level 1 as 'playing' with fresh score and lives. Otherwise call update(state, input, dt).",
+    "dependsOn": ["T2", "T3", "T6", "T8"],
+    "doneCheck": "npm run build and npm test exit 0; in a visible tab under npm run dev with no console errors: arrows and A/D move, Space launches, P pauses and resumes, both levels load, the win and lose screens appear and Enter continues or restarts (temporary level edits used to force a win are not committed)"
+  }
+]
