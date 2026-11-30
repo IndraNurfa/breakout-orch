@@ -81,3 +81,12 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Should score, lives and level stay bright under the full-screen overlays? | Stage 1 behaviour kept: they are drawn first, so the 75% black overlay dims them on menu, paused, won and lost |
 | 'Space to launch' sits at y=330 with no backdrop | Kept; it would overlap bricks in a level with 11 or more rows (the loader allows 14). Shipped levels have 5 and 6 |
 | Text beyond what T7 lists | Stage 1 extras kept: control hints on the menu, final score on the lost and final win screens |
+
+## Stage 3 - render (T8)
+| Gap | Decision |
+|---|---|
+| Does the Stage 1 `draw.ts` meet T8? | Yes, no source change |
+| Brick color: from `brick.color` or derived from `hp`? | `brick.color` is drawn, as T8 says; the loader and physics keep it matched to hp with `colorForHp` |
+| Background, paddle and ball colors not specified | Stage 1 colors kept: `#11151c`, `#e0e0e0`, `#fff` |
+| Should `render` restore the canvas context state? | Not asked by T8; it leaves `fillStyle` and the current path changed. `drawHud` restores its own changes |
+| `main.ts` does not call `render` yet | Visual check left for T9 |
