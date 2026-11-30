@@ -122,7 +122,10 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Enter while `playing` or `paused` | No special meaning; the step goes to `update`, which gets no Enter |
 | Do `loop.ts` and `input.ts` need changes for the wiring? | No source change |
 | macOS may not send `keyup` for a key released while Cmd is held | Not reproduced or handled; if it happens, that direction stays held until the key is pressed again or the window loses focus |
-| Visible-tab browser check in the T9 doneCheck | Not done by the core worker; left to the orchestrator. The built bundle was run in Node with a stubbed DOM instead |
+| Visible-tab browser check in the T9 doneCheck | Not done by the core worker; left to the orchestrator. The wiring was run in Node with a stubbed DOM instead (re-check: through Vite's module loader, with levels cut to one brick in memory only) |
+| T9 names only Enter for leaving the menu; the Stage 1 decision and the HUD say Space or Enter | Consistent, kept: Enter is handled in `main.ts`; Space goes to `update`, which turns `menu` into `playing` without launching (T4), so a second Space launches |
+| Does the existing `main.ts` meet T9 (re-check)? | Yes, no source change in `main.ts`, `loop.ts` or `input.ts` |
+| Browser check attempted after the core worker returned | Not run: permission for the Playwright browser tools (`browser_run_code_unsafe`, `browser_navigate`) was not granted. The visible-tab part of the T9 doneCheck, including no console errors, is unverified in this run |
 
 ## Stage 3 - core (T1, run after T9)
 | Gap | Decision |
