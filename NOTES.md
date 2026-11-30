@@ -98,3 +98,12 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | The 1.6x cap needs 240 destroyed bricks in one level | Formula kept as written. With 10 columns and at most 14 rows a level reaches 1.02^14 (about 1.32x); only levels with 24 or more columns can reach the cap. Tests use hand-built brick arrays |
 | Phase 2 `slowBall`: launch, paddle bounce and brick destruction reset the speed to the level speed, and `GameState` has no field for an active effect | Not handled; the powerups task must decide how a slow effect survives these |
 | Color of a destroyed brick | Keeps its last color; it is not drawn |
+
+## Stage 3 - core (T9)
+| Gap | Decision |
+|---|---|
+| Does a step that acts on Enter also call `update`? | No. Other input in that 1/60 s step is dropped |
+| Enter while `playing` or `paused` | No special meaning; the step goes to `update`, which gets no Enter |
+| Do `loop.ts` and `input.ts` need changes for the wiring? | No source change |
+| macOS may not send `keyup` for a key released while Cmd is held | Not reproduced or handled; if it happens, that direction stays held until the key is pressed again or the window loses focus |
+| Visible-tab browser check in the T9 doneCheck | Not done by the core worker; left to the orchestrator. The built bundle was run in Node with a stubbed DOM instead |
