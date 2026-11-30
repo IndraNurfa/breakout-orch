@@ -66,7 +66,13 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Sub-step limit when speed rises mid-frame | Stage 1 fixed the step size at the start of the frame; it is now re-planned each sub-step |
 | "Input state not mutated": the `GameState` argument or the `InputState` argument? | Tests freeze both |
 | Does the ball move on the launch frame? | No, launch only sets the velocity; it moves from the next step |
-| T5 doneCheck asks for a "no bounce while moving upward" paddle test | None exists yet; left for T5 |
+| T5 doneCheck asks for a "no bounce while moving upward" paddle test | Added since: `paddle: no bounce while moving upward` |
+| Does the existing `physics.ts` meet T4 (re-check after T9)? | Yes, no source or test change |
+| Does the step that pauses or resumes simulate? | No, movement and launch in that step have no effect |
+| Rest of `dt` after a ball is lost | Dropped |
+| "Fully below the field" when the ball top is exactly at y=600 | Not lost; the top must be past 600 |
+| Wall bounce overshoot | Not mirrored; the ball is placed against the wall and its velocity flipped |
+| T4 pause and movement vs the T6 win rule | T6 kept: a `playing` state with no live brick returns `won` first |
 
 ## Stage 3 - physics (T5)
 | Gap | Decision |
