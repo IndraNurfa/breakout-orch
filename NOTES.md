@@ -103,7 +103,8 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Brick color: from `brick.color` or derived from `hp`? | `brick.color` is drawn, as T8 says; the loader and physics keep it matched to hp with `colorForHp` |
 | Background, paddle and ball colors not specified | Stage 1 colors kept: `#11151c`, `#e0e0e0`, `#fff` |
 | Should `render` restore the canvas context state? | Not asked by T8; it leaves `fillStyle` and the current path changed. `drawHud` restores its own changes |
-| `main.ts` does not call `render` yet | Visual check left for T9 |
+| Visual check of `render` | `main.ts` calls it (T9 wiring); not checked in a browser in T8, left for T9 |
+| Does the existing `draw.ts` meet T8 (re-check after T9)? | Yes, no source change. Checked by review, build and test; no automated test covers render |
 
 ## Stage 3 - physics (T6)
 | Gap | Decision |
