@@ -48,3 +48,10 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 ## For stage 3
 `render/hud.ts` imports `LEVELS` from the loader (to tell "next level" from "you win"), and
 `physics`, `loader` and `render` share `src/constants.ts`. Parallel workers need that file first.
+
+## Stage 3 - levels (T3)
+| Gap | Decision |
+|---|---|
+| Two power-ups on the same brick | Not a listed error; the later entry silently wins. Shipped levels have none |
+| No column limit | Only rows are capped (14); at 191 or more columns the brick width is 0 or less. Shipped levels have 10 |
+| `loadLevel` takes no level index | Always returns `levelIndex: 0`; the caller sets it for later levels |
