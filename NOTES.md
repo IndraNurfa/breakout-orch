@@ -55,6 +55,9 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Two power-ups on the same brick | Not a listed error; the later entry silently wins. Shipped levels have none |
 | No column limit | Only rows are capped (14); at 191 or more columns the brick width is 0 or less. Shipped levels have 10 |
 | `loadLevel` takes no level index | Always returns `levelIndex: 0`; the caller sets it for later levels |
+| Does the existing loader and level data meet T3? | Yes, no source change. Checked by review and a throwaway Node script (not committed) |
+| What counts as an empty level or empty row? | No rows, a zero-length row or no brick cell throws. An all-dot row among brick rows is allowed (level 1 starts with one) |
+| Input outside the `LevelData` type | Not specified. `row`/`col` given as strings or one-item arrays are accepted, `powerUps: null` means none, rows given as character arrays load. A `null` entry, non-array `powerUps` object or missing `rows` throws, but as a raw `TypeError`. A missing `name` is accepted |
 
 ## Stage 3 - physics (T4)
 | Gap | Decision |
