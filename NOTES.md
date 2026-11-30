@@ -114,3 +114,12 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | T1 asks for a placeholder `main.ts` that imports no other module, but the repository already holds the T9 wiring | `main.ts` not replaced, as that would remove the finished game; `loop.ts` already meets T1, so no source change. Orchestrator to confirm |
 | "Throws if it is missing": the canvas, or also the 2D context? | The current `main.ts` throws one error for both |
 | T1 doneCheck "black canvas under `npm run dev`" | Does not apply to the wired `main.ts`; no browser check done |
+
+## Stage 3 - core (T2)
+| Gap | Decision |
+|---|---|
+| Does the existing `input.ts` meet T2? | Yes, no source change. Checked by review and a throwaway Node script (not committed); browser behaviour left for T9 |
+| "preventDefault on game keys": also on `keyup`, or on a modified key? | `keydown` only, repeats included; Ctrl/Meta/Alt combinations keep the browser default |
+| "Ignore Ctrl/Meta/Alt combinations": also their `keyup`? | No, `keyup` always releases the key, so it cannot stick |
+| Modifier released while the game key is still down | The next repeat `keydown` counts as held (movement), but not as a Space, P or Enter press |
+| Is Shift a modifier to ignore? | Not listed, so Shift plus a game key still counts |
