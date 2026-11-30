@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BALL_SPEED, FIELD_HEIGHT, FIELD_WIDTH, colorForHp } from "../constants"
 import type { Brick, GameState, InputState, Vec2 } from "../types"
-import { MAX_PADDLE_ANGLE, ballSpeed, update } from "./physics"
+import { LAUNCH_ANGLE, MAX_PADDLE_ANGLE, ballSpeed, update } from "./physics"
 
 const DT = 1 / 60
 const idle: InputState = { left: false, right: false, launch: false, pause: false }
@@ -30,8 +30,21 @@ function withBall(pos: Vec2, vel: Vec2, overrides: Partial<GameState> = {}): Gam
   return makeState({ ball: { pos, vel, radius: 8 }, ...overrides })
 }
 
-const step = (state: GameState, input: Partial<InputState> = {}) =>
-  update(state, { ...idle, ...input }, DT)
+/** A ball with zero velocity on the centre of the default paddle. */
+function resting(overrides: Partial<GameState> = {}): GameState {
+  return withBall({ x: 400, y: 552 }, { x: 0, y: 0 }, overrides)
+}
+
+const step = (state: GameState, input: Partial<InputState> = {}, dt = DT) =>
+  update(state, { ...idle, ...input }, dt)
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    Object.values(value).forEach(deepFreeze)
+    Object.freeze(value)
+  }
+  return value
+}
 
 describe("walls", () => {
   it("bounces off the left wall", () => {
@@ -53,6 +66,24 @@ describe("walls", () => {
   })
 })
 
+describe("sub-steps", () => {
+  it("keeps travelling after a wall bounce within one long frame", () => {
+    const next = step(withBall({ x: 20, y: 300 }, { x: -360, y: 0 }), {}, 0.1)
+    expect(next.ball.vel.x).toBe(360)
+    expect(next.ball.pos.x).toBeCloseTo(29.6)
+  })
+
+  it("stays within the radius after the speed rises mid-frame", () => {
+    // A slow ball leaves the paddle at BALL_SPEED and must still hit the thin brick above.
+    const state = withBall(
+      { x: 400, y: 550 },
+      { x: 0, y: 80 },
+      { bricks: [{ ...brick(360, 526), rect: { x: 360, y: 526, w: 80, h: 4 } }, spare()] },
+    )
+    expect(step(state, {}, 0.2).bricks[0].hp).toBe(0)
+  })
+})
+
 describe("paddle", () => {
   const hitAt = (x: number) => step(withBall({ x, y: 550 }, { x: 0, y: BALL_SPEED }))
 
@@ -71,18 +102,48 @@ describe("paddle", () => {
     expect(Math.hypot(vel.x, vel.y)).toBeCloseTo(BALL_SPEED)
   })
 
-  it("moves with input and stays inside the field", () => {
-    expect(step(makeState(), { left: true }).paddle.rect.x).toBeCloseTo(350 - 500 * DT)
-    let state = makeState({ ball: { pos: { x: 400, y: 552 }, vel: { x: 0, y: 0 }, radius: 8 } })
-    for (let i = 0; i < 120; i++) state = step(state, { right: true })
-    expect(state.paddle.rect.x).toBe(FIELD_WIDTH - 100)
-    expect(state.ball.pos.x).toBe(FIELD_WIDTH - 50)
+})
+
+describe("paddle movement and clamping", () => {
+  it.each([
+    ["left", { left: true }, -1],
+    ["right", { right: true }, 1],
+    ["both keys", { left: true, right: true }, 0],
+  ])("paddle movement: speed*dt for input '%s'", (_, input, side) => {
+    expect(step(makeState(), input).paddle.rect.x).toBeCloseTo(350 + side * 500 * DT)
+    expect(step(makeState(), input, 0.1).paddle.rect.x).toBeCloseTo(350 + side * 50)
   })
 
-  it("launches a resting ball upwards", () => {
-    const next = step(withBall({ x: 400, y: 552 }, { x: 0, y: 0 }), { launch: true })
-    expect(next.ball.vel.y).toBeLessThan(0)
-    expect(Math.hypot(next.ball.vel.x, next.ball.vel.y)).toBeCloseTo(BALL_SPEED)
+  it.each([
+    ["left", { left: true }, 0],
+    ["right", { right: true }, FIELD_WIDTH - 100],
+  ])("paddle clamping: stops at the %s edge of the field", (_, input, edge) => {
+    expect(step(makeState(), input, 2).paddle.rect.x).toBe(edge)
+  })
+
+  it("paddle movement: a resting ball follows the paddle centre", () => {
+    const next = step(resting(), { right: true }, 0.1)
+    expect(next.ball.pos).toEqual({ x: 450, y: 552 })
+    expect(next.ball.vel).toEqual({ x: 0, y: 0 })
+  })
+})
+
+describe("launch", () => {
+  it("launch: sends a resting ball up, 20 degrees right of vertical, at BALL_SPEED", () => {
+    const { vel } = step(resting(), { launch: true }).ball
+    expect(LAUNCH_ANGLE).toBeCloseTo((20 * Math.PI) / 180)
+    expect(vel.x).toBeCloseTo(BALL_SPEED * Math.sin((20 * Math.PI) / 180))
+    expect(vel.y).toBeCloseTo(-BALL_SPEED * Math.cos((20 * Math.PI) / 180))
+  })
+
+  it("launch: does not redirect a ball that is already flying", () => {
+    expect(step(makeState(), { launch: true }).ball.vel).toEqual({ x: 0, y: -BALL_SPEED })
+  })
+
+  it("launch: leaves the menu without launching the ball", () => {
+    const next = step(resting({ status: "menu" }), { launch: true })
+    expect(next.status).toBe("playing")
+    expect(next.ball.vel).toEqual({ x: 0, y: 0 })
   })
 })
 
@@ -166,7 +227,7 @@ describe("ball lost", () => {
   const falling = (lives: number) =>
     withBall({ x: 100, y: FIELD_HEIGHT + 7 }, { x: 0, y: BALL_SPEED }, { lives })
 
-  it("costs a life and puts the ball back on the paddle", () => {
+  it("ball lost: costs a life and puts the ball back on the paddle", () => {
     const next = step(falling(3))
     expect(next.lives).toBe(2)
     expect(next.status).toBe("playing")
@@ -174,37 +235,58 @@ describe("ball lost", () => {
     expect(next.ball.vel).toEqual({ x: 0, y: 0 })
   })
 
-  it("loses the game with the last life", () => {
+  it("ball lost: not while part of the ball is still inside the field", () => {
+    const next = step(withBall({ x: 100, y: FIELD_HEIGHT }, { x: 0, y: BALL_SPEED }))
+    expect(next.ball.pos.y).toBeGreaterThan(FIELD_HEIGHT)
+    expect(next.lives).toBe(3)
+  })
+
+  it("last life lost: status becomes 'lost'", () => {
     const next = step(falling(1))
     expect(next.lives).toBe(0)
     expect(next.status).toBe("lost")
   })
 })
 
-describe("status", () => {
-  it("leaves the menu on launch without launching the ball", () => {
-    const next = step(withBall({ x: 400, y: 552 }, { x: 0, y: 0 }, { status: "menu" }), {
-      launch: true,
-    })
-    expect(next.status).toBe("playing")
-    expect(next.ball.vel).toEqual({ x: 0, y: 0 })
+describe("pause", () => {
+  it("pause: toggles between 'playing' and 'paused' without simulating", () => {
+    const state = makeState()
+    const paused = step(state, { pause: true, left: true })
+    expect(paused).toEqual({ ...state, status: "paused" })
+    expect(step(paused, { pause: true, left: true })).toEqual(state)
   })
 
-  it("freezes while paused and resumes on pause", () => {
-    const paused = step(makeState(), { pause: true })
-    expect(paused.status).toBe("paused")
-    expect(step(paused, { left: true })).toBe(paused)
-    expect(step(paused, { pause: true }).status).toBe("playing")
+  it.each(["paused", "won", "lost"] as const)("pause: '%s' does not simulate", (status) => {
+    const state = makeState({ status })
+    expect(step(state, { left: true, right: false, launch: true })).toBe(state)
   })
 
-  it("does not mutate the input state", () => {
-    const state = withBall(
-      { x: 400, y: 230 },
-      { x: 0, y: -300 },
-      { bricks: [brick(360, 200, 2), spare()] },
-    )
+  it.each(["menu", "won", "lost"] as const)("pause: is ignored in '%s'", (status) => {
+    const state = makeState({ status })
+    expect(step(state, { pause: true })).toBe(state)
+  })
+})
+
+describe("input state not mutated", () => {
+  it.each<[string, GameState, Partial<InputState>]>([
+    ["menu", resting({ status: "menu" }), { launch: true }],
+    ["pause", makeState(), { pause: true }],
+    ["resume", makeState({ status: "paused" }), { pause: true }],
+    ["paddle movement", makeState(), { left: true }],
+    ["launch", resting(), { launch: true }],
+    ["wall bounce", withBall({ x: 9, y: 9 }, { x: -300, y: -300 }), {}],
+    ["paddle bounce", withBall({ x: 420, y: 550 }, { x: 0, y: BALL_SPEED }), {}],
+    [
+      "brick hit",
+      withBall({ x: 400, y: 230 }, { x: 0, y: -300 }, { bricks: [brick(360, 200, 2), spare()] }),
+      {},
+    ],
+    ["ball lost", withBall({ x: 100, y: FIELD_HEIGHT + 7 }, { x: 0, y: BALL_SPEED }), {}],
+  ])("input state not mutated: %s", (_, state, input) => {
+    const keys = deepFreeze({ ...idle, ...input })
     const snapshot = structuredClone(state)
-    step(state, { left: true })
+    // Writing to a frozen object throws in a module, so any mutation fails here.
+    expect(() => update(deepFreeze(state), keys, DT)).not.toThrow()
     expect(state).toEqual(snapshot)
   })
 })

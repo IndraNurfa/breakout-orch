@@ -55,3 +55,12 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Two power-ups on the same brick | Not a listed error; the later entry silently wins. Shipped levels have none |
 | No column limit | Only rows are capped (14); at 191 or more columns the brick width is 0 or less. Shipped levels have 10 |
 | `loadLevel` takes no level index | Always returns `levelIndex: 0`; the caller sets it for later levels |
+
+## Stage 3 - physics (T4)
+| Gap | Decision |
+|---|---|
+| T4 says launch is at `BALL_SPEED`, T6 says the level speed factor applies on launch | Kept T6: launch uses `ballSpeed(bricks)`, which equals `BALL_SPEED` below 10 destroyed bricks |
+| Sub-step limit when speed rises mid-frame | Stage 1 fixed the step size at the start of the frame; it is now re-planned each sub-step |
+| "Input state not mutated": the `GameState` argument or the `InputState` argument? | Tests freeze both |
+| Does the ball move on the launch frame? | No, launch only sets the velocity; it moves from the next step |
+| T5 doneCheck asks for a "no bounce while moving upward" paddle test | None exists yet; left for T5 |

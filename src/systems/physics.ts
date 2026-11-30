@@ -106,14 +106,15 @@ function withSpeed(ball: Ball, speed: number): Ball {
 }
 
 function stepBall(state: GameState, dt: number): GameState {
-  // No sub-step moves further than the ball radius, so it cannot tunnel through anything.
-  const distance = Math.hypot(state.ball.vel.x, state.ball.vel.y) * dt
-  const steps = Math.max(1, Math.ceil(distance / state.ball.radius))
-  const h = dt / steps
-
   let { ball, bricks, score } = state
+  let remaining = dt
 
-  for (let i = 0; i < steps; i++) {
+  while (remaining > 0) {
+    // No sub-step moves further than the ball radius, so it cannot tunnel through anything.
+    // Re-planned every time because a bounce or a destroyed brick can raise the speed.
+    const distance = Math.hypot(ball.vel.x, ball.vel.y) * remaining
+    const h = remaining / Math.max(1, Math.ceil(distance / ball.radius))
+    remaining -= h
     ball = {
       ...ball,
       pos: { x: ball.pos.x + ball.vel.x * h, y: ball.pos.y + ball.vel.y * h },
