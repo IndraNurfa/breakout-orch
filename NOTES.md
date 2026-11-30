@@ -90,3 +90,11 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Background, paddle and ball colors not specified | Stage 1 colors kept: `#11151c`, `#e0e0e0`, `#fff` |
 | Should `render` restore the canvas context state? | Not asked by T8; it leaves `fillStyle` and the current path changed. `drawHud` restores its own changes |
 | `main.ts` does not call `render` yet | Visual check left for T9 |
+
+## Stage 3 - physics (T6)
+| Gap | Decision |
+|---|---|
+| "When no brick has hp > 0, status is 'won'": only right after a destroying hit? | No. Stage 1 did only that; any `playing` update with no live brick (including an empty array) now returns `won`, ahead of pause, movement and launch. `menu` and `paused` change only once they reach `playing` |
+| The 1.6x cap needs 240 destroyed bricks in one level | Formula kept as written. With 10 columns and at most 14 rows a level reaches 1.02^14 (about 1.32x); only levels with 24 or more columns can reach the cap. Tests use hand-built brick arrays |
+| Phase 2 `slowBall`: launch, paddle bounce and brick destruction reset the speed to the level speed, and `GameState` has no field for an active effect | Not handled; the powerups task must decide how a slow effect survives these |
+| Color of a destroyed brick | Keeps its last color; it is not drawn |

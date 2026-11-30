@@ -261,29 +261,6 @@ describe("bricks", () => {
     expect(next.ball.pos.y).toBeCloseTo(203)
   })
 
-  it("destroys a 1 hp brick and scores 10", () => {
-    const state = withBall(
-      { x: 400, y: 190 },
-      { x: 60, y: 300 },
-      { bricks: [brick(360, 200), spare()] },
-    )
-    const next = step(state)
-    expect(next.bricks[0].hp).toBe(0)
-    expect(next.score).toBe(10)
-  })
-
-  it("takes one hp from a tough brick, recolors it and scores nothing", () => {
-    const state = withBall(
-      { x: 400, y: 230 },
-      { x: 0, y: -300 },
-      { bricks: [brick(360, 200, 3), spare()] },
-    )
-    const next = step(state)
-    expect(next.bricks[0].hp).toBe(2)
-    expect(next.bricks[0].color).toBe(colorForHp(2))
-    expect(next.score).toBe(0)
-  })
-
   it("destroyed brick ignored: the ball passes through with no hit or score", () => {
     const state = withBall(
       { x: 400, y: 230 },
@@ -297,32 +274,142 @@ describe("bricks", () => {
     expect(next.score).toBe(0)
   })
 
-  it("wins when the last brick is destroyed", () => {
-    const state = withBall({ x: 400, y: 230 }, { x: 0, y: -300 }, { bricks: [brick(360, 200)] })
-    expect(step(state).status).toBe("won")
+})
+
+/** A ball about to hit the underside of a brick spanning x 360..440, y 200..220. */
+function below(bricks: Brick[], overrides: Partial<GameState> = {}): GameState {
+  return withBall({ x: 400, y: 230 }, { x: 0, y: -BALL_SPEED }, { bricks, ...overrides })
+}
+
+describe("brick outcomes", () => {
+  it.each([
+    [3, 2],
+    [2, 1],
+  ])("hp decrement and colour change: %i hp becomes %i hp with its colour", (hp, left) => {
+    const next = step(below([brick(360, 200, hp), spare()]))
+    expect(next.bricks[0]).toEqual({ ...brick(360, 200, hp), hp: left, color: colorForHp(left) })
+    expect(next.bricks[1]).toEqual(spare())
+  })
+
+  it("hp decrement and colour change: the brick keeps its power-up", () => {
+    const next = step(below([{ ...brick(360, 200, 2), powerUp: "extraLife" }, spare()]))
+    expect(next.bricks[0].powerUp).toBe("extraLife")
+  })
+
+  it("+10 only on destruction: a destroyed brick stays in the array with hp 0", () => {
+    const next = step(below([brick(360, 200), spare()], { score: 70 }))
+    expect(next.bricks).toHaveLength(2)
+    expect(next.bricks[0].hp).toBe(0)
+    expect(next.score).toBe(80)
+  })
+
+  it("+10 only on destruction: three hits on a 3 hp brick score 0, 0, then 10", () => {
+    let state = below([brick(360, 200, 3), spare()])
+    const scores = [1, 2, 3].map(() => {
+      // Send the same ball at the brick again, keeping the bricks and score.
+      state = step({ ...state, ball: below([]).ball })
+      return state.score
+    })
+    expect(scores).toEqual([0, 0, 10])
+    expect(state.bricks[0].hp).toBe(0)
+  })
+
+  it("+10 only on destruction: two bricks destroyed in one frame score 20", () => {
+    // Up into the first brick, then back down into the second.
+    const state = below([brick(360, 200), brick(360, 260), spare()])
+    const next = step(state, {}, 0.1)
+    expect(next.bricks.map((b) => b.hp)).toEqual([0, 0, 1])
+    expect(next.score).toBe(20)
+  })
+})
+
+describe("win transition", () => {
+  it("win transition: destroying the last live brick sets 'won' and scores it", () => {
+    const next = step(below([brick(0, 0, 0), brick(360, 200)]))
+    expect(next.status).toBe("won")
+    expect(next.bricks.map((b) => b.hp)).toEqual([0, 0])
+    expect(next.score).toBe(10)
+    expect(step(next, { launch: true, pause: true })).toBe(next)
+  })
+
+  it("win transition: wins rather than losing a life later in the same frame", () => {
+    const next = step(below([brick(360, 200)], { lives: 1 }), {}, 2)
+    expect(next.status).toBe("won")
+    expect(next.lives).toBe(1)
+  })
+
+  it("win transition: not while another brick has hp left", () => {
+    expect(step(below([brick(360, 200), spare()])).status).toBe("playing")
+  })
+
+  it("win transition: not when the last brick is only damaged", () => {
+    expect(step(below([brick(360, 200, 2)])).status).toBe("playing")
+  })
+
+  it.each<[string, Brick[]]>([
+    ["only hp 0 bricks", [brick(360, 200, 0)]],
+    ["no bricks", []],
+  ])("win transition: a playing state with %s becomes 'won'", (_, bricks) => {
+    expect(step(makeState({ bricks })).status).toBe("won")
+    expect(step(resting({ bricks }), { launch: true }).status).toBe("won")
+    expect(step(makeState({ bricks }), { pause: true }).status).toBe("won")
   })
 })
 
 describe("speed", () => {
   const destroyed = (count: number) => Array.from({ length: count }, () => brick(0, 0, 0))
+  const magnitude = ({ x, y }: Vec2) => Math.hypot(x, y)
+  /** 1.02 ^ 24 is the first step above the 1.6x cap, reached at 240 destroyed bricks. */
+  const levels: [string, number, number][] = [
+    ["speed at 9", 9, 1],
+    ["speed at 10", 10, 1.02],
+    ["speed at 20", 20, 1.02 ** 2],
+    ["speed below the 1.6x cap", 239, 1.02 ** 23],
+    ["speed at the 1.6x cap", 240, 1.6],
+    ["speed beyond the 1.6x cap", 1000, 1.6],
+  ]
 
-  it("rises 2% every 10 destroyed bricks", () => {
-    expect(ballSpeed(destroyed(9))).toBe(BALL_SPEED)
-    expect(ballSpeed(destroyed(10))).toBeCloseTo(BALL_SPEED * 1.02)
-    expect(ballSpeed(destroyed(20))).toBeCloseTo(BALL_SPEED * 1.02 ** 2)
+  it.each(levels)("%s: %i destroyed bricks give factor %f", (_, count, factor) => {
+    expect(ballSpeed([...destroyed(count), spare()])).toBeCloseTo(BALL_SPEED * factor)
   })
 
-  it("is capped at 1.6x", () => {
-    expect(ballSpeed(destroyed(1000))).toBeCloseTo(BALL_SPEED * 1.6)
+  it.each(levels)("%s: applied on launch (%i destroyed)", (_, count, factor) => {
+    const state = resting({ bricks: [...destroyed(count), spare()] })
+    expect(magnitude(step(state, { launch: true }).ball.vel)).toBeCloseTo(BALL_SPEED * factor)
   })
 
-  it("applies to the ball on the tenth brick", () => {
+  it.each(levels)("%s: applied on paddle bounce (%i destroyed)", (_, count, factor) => {
+    const state = withBall(
+      { x: 425, y: 550 },
+      { x: 0, y: BALL_SPEED },
+      { bricks: [...destroyed(count), spare()] },
+    )
+    const { vel } = step(state).ball
+    expect(vel.y).toBeLessThan(0)
+    expect(magnitude(vel)).toBeCloseTo(BALL_SPEED * factor)
+  })
+
+  // Here `count` includes the brick destroyed by this hit.
+  it.each(levels)("%s: applied on brick destruction (%i destroyed)", (_, count, factor) => {
     const state = withBall(
       { x: 400, y: 230 },
-      { x: 0, y: -BALL_SPEED },
-      { bricks: [...destroyed(9), brick(360, 200), spare()] },
+      { x: 60, y: -300 },
+      { bricks: [...destroyed(count - 1), brick(360, 200), spare()] },
     )
-    expect(step(state).ball.vel.y).toBeCloseTo(BALL_SPEED * 1.02)
+    const { vel } = step(state).ball
+    expect(magnitude(vel)).toBeCloseTo(BALL_SPEED * factor)
+    // Reflected downwards, with the direction otherwise kept.
+    expect(vel.x / vel.y).toBeCloseTo(60 / 300)
+  })
+
+  it("speed at 10: a hit that destroys nothing leaves the speed unchanged", () => {
+    const next = step(below([...destroyed(10), brick(360, 200, 2), spare()]))
+    expect(next.ball.vel).toEqual({ x: 0, y: BALL_SPEED })
+  })
+
+  it("speed is per level: only the hp 0 bricks in the state count", () => {
+    const state = resting({ bricks: [spare()], score: 5000, levelIndex: 1 })
+    expect(magnitude(step(state, { launch: true }).ball.vel)).toBeCloseTo(BALL_SPEED)
   })
 })
 
@@ -385,6 +472,12 @@ describe("input state not mutated", () => {
       {},
     ],
     ["ball lost", withBall({ x: 100, y: FIELD_HEIGHT + 7 }, { x: 0, y: BALL_SPEED }), {}],
+    [
+      "winning hit",
+      withBall({ x: 400, y: 230 }, { x: 0, y: -300 }, { bricks: [brick(360, 200)] }),
+      {},
+    ],
+    ["cleared level", makeState({ bricks: [] }), {}],
   ])("input state not mutated: %s", (_, state, input) => {
     const keys = deepFreeze({ ...idle, ...input })
     const snapshot = structuredClone(state)

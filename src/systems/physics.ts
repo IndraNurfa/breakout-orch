@@ -107,6 +107,8 @@ function withSpeed(ball: Ball, speed: number): Ball {
   return { ...ball, vel: { x: ball.vel.x * scale, y: ball.vel.y * scale } }
 }
 
+const isCleared = (bricks: Brick[]) => bricks.every((brick) => brick.hp <= 0)
+
 function stepBall(state: GameState, dt: number): GameState {
   let { ball, bricks, score } = state
   let remaining = dt
@@ -135,7 +137,7 @@ function stepBall(state: GameState, dt: number): GameState {
       if (hp <= 0) {
         score += BRICK_SCORE
         ball = withSpeed(ball, ballSpeed(bricks))
-        if (bricks.every((b) => b.hp <= 0)) {
+        if (isCleared(bricks)) {
           return { ...state, status: "won", ball, bricks, score }
         }
       }
@@ -170,6 +172,8 @@ export const update: UpdateFn = (state, input, dt) => {
       break
   }
 
+  // A level with nothing left to break is won, even if no hit in this module cleared it.
+  if (isCleared(state.bricks)) return { ...state, status: "won" }
   if (input.pause) return { ...state, status: "paused" }
 
   const { rect, speed } = state.paddle
