@@ -107,3 +107,10 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Do `loop.ts` and `input.ts` need changes for the wiring? | No source change |
 | macOS may not send `keyup` for a key released while Cmd is held | Not reproduced or handled; if it happens, that direction stays held until the key is pressed again or the window loses focus |
 | Visible-tab browser check in the T9 doneCheck | Not done by the core worker; left to the orchestrator. The built bundle was run in Node with a stubbed DOM instead |
+
+## Stage 3 - core (T1, run after T9)
+| Gap | Decision |
+|---|---|
+| T1 asks for a placeholder `main.ts` that imports no other module, but the repository already holds the T9 wiring | `main.ts` not replaced, as that would remove the finished game; `loop.ts` already meets T1, so no source change. Orchestrator to confirm |
+| "Throws if it is missing": the canvas, or also the 2D context? | The current `main.ts` throws one error for both |
+| T1 doneCheck "black canvas under `npm run dev`" | Does not apply to the wired `main.ts`; no browser check done |
