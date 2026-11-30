@@ -22,6 +22,7 @@ function overlayText(state: GameState): [title: string, hint: string] | null {
 }
 
 export const drawHud: RenderFn = (ctx, state) => {
+  ctx.save()
   ctx.fillStyle = "#fff"
   ctx.font = `18px ${FONT}`
   ctx.textBaseline = "middle"
@@ -33,17 +34,19 @@ export const drawHud: RenderFn = (ctx, state) => {
   ctx.fillText(`Lives ${state.lives}`, FIELD_WIDTH - 20, 30)
 
   const overlay = overlayText(state)
-  if (!overlay) return
-  const [title, hint] = overlay
+  if (overlay) {
+    const [title, hint] = overlay
 
-  ctx.textAlign = "center"
-  if (title) {
-    ctx.fillStyle = "rgba(0, 0, 0, 0.75)"
-    ctx.fillRect(0, 0, FIELD_WIDTH, FIELD_HEIGHT)
-    ctx.fillStyle = "#fff"
-    ctx.font = `bold 48px ${FONT}`
-    ctx.fillText(title, FIELD_WIDTH / 2, FIELD_HEIGHT / 2 - 30)
+    ctx.textAlign = "center"
+    if (title) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.75)"
+      ctx.fillRect(0, 0, FIELD_WIDTH, FIELD_HEIGHT)
+      ctx.fillStyle = "#fff"
+      ctx.font = `bold 48px ${FONT}`
+      ctx.fillText(title, FIELD_WIDTH / 2, FIELD_HEIGHT / 2 - 30)
+    }
+    ctx.font = `18px ${FONT}`
+    ctx.fillText(hint, FIELD_WIDTH / 2, FIELD_HEIGHT / 2 + 30)
   }
-  ctx.font = `18px ${FONT}`
-  ctx.fillText(hint, FIELD_WIDTH / 2, FIELD_HEIGHT / 2 + 30)
+  ctx.restore()
 }

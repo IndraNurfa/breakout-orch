@@ -73,3 +73,11 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | "Smaller overlap" when both are equal | Reflects top/bottom |
 | Which brick, when a sub-step touches several? | Stage 1 behaviour kept: the one whose center is nearest; ties go to the earlier array entry |
 | A side hit by a ball already moving away from that side, or with no horizontal velocity | Velocity is set to point away from the brick; zero stays zero, the ball is only pushed out |
+
+## Stage 3 - render (T7)
+| Gap | Decision |
+|---|---|
+| Stage 1 `drawHud` did not restore the canvas context state | Fixed with `ctx.save()` / `ctx.restore()` |
+| Should score, lives and level stay bright under the full-screen overlays? | Stage 1 behaviour kept: they are drawn first, so the 75% black overlay dims them on menu, paused, won and lost |
+| 'Space to launch' sits at y=330 with no backdrop | Kept; it would overlap bricks in a level with 11 or more rows (the loader allows 14). Shipped levels have 5 and 6 |
+| Text beyond what T7 lists | Stage 1 extras kept: control hints on the menu, final score on the lost and final win screens |
