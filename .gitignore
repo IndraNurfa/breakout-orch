@@ -1,16 +1,5 @@
-# Dependencies and build output
-node_modules/
-dist/
-coverage/
-*.tsbuildinfo
-
-# Logs and local environment files
-*.log
-.env
-.env.*
-
-# Tool and OS files
-.claude/settings.local.json
-.claude/worktrees/
-.playwright-mcp/
+node_modules
+dist
+logs
 .DS_Store
+.playwright-mcp
