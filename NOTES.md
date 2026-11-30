@@ -82,6 +82,9 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | "Smaller overlap" when both are equal | Reflects top/bottom |
 | Which brick, when a sub-step touches several? | Stage 1 behaviour kept: the one whose center is nearest; ties go to the earlier array entry |
 | A side hit by a ball already moving away from that side, or with no horizontal velocity | Velocity is set to point away from the brick; zero stays zero, the ball is only pushed out |
+| "Hit offset" when the ball center is past a paddle end | Measured from the ball center and clamped, so the angle never exceeds 60 degrees |
+| How is the "overlap" with a brick measured? | Per axis, using the ball's bounding square; contact itself is tested with the circle |
+| Does the existing code meet T5 (re-check)? | Yes, no source or test change |
 
 ## Stage 3 - render (T7)
 | Gap | Decision |
