@@ -64,3 +64,12 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | "Input state not mutated": the `GameState` argument or the `InputState` argument? | Tests freeze both |
 | Does the ball move on the launch frame? | No, launch only sets the velocity; it moves from the next step |
 | T5 doneCheck asks for a "no bounce while moving upward" paddle test | None exists yet; left for T5 |
+
+## Stage 3 - physics (T5)
+| Gap | Decision |
+|---|---|
+| Rounding could leave a pushed-out ball still overlapping a brick, so a ball with no horizontal velocity hit it twice (not seen with the 10-column layout) | Fixed: the overlap test has a 1e-9 tolerance |
+| "Upper half": judged by which point? | The ball center is at or above the paddle's middle line |
+| "Smaller overlap" when both are equal | Reflects top/bottom |
+| Which brick, when a sub-step touches several? | Stage 1 behaviour kept: the one whose center is nearest; ties go to the earlier array entry |
+| A side hit by a ball already moving away from that side, or with no horizontal velocity | Velocity is set to point away from the brick; zero stays zero, the ball is only pushed out |

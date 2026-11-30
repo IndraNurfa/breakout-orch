@@ -7,6 +7,7 @@ const SPEED_STEP = 1.02
 const BRICKS_PER_STEP = 10
 const MAX_SPEED_FACTOR = 1.6
 const BRICK_SCORE = 10
+const TOUCH_EPSILON = 1e-9
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 
@@ -33,7 +34,8 @@ function restingBall(ball: Ball, paddle: Paddle): Ball {
 function overlaps(ball: Ball, rect: Rect): boolean {
   const dx = ball.pos.x - clamp(ball.pos.x, rect.x, rect.x + rect.w)
   const dy = ball.pos.y - clamp(ball.pos.y, rect.y, rect.y + rect.h)
-  return dx * dx + dy * dy < ball.radius * ball.radius
+  // The tolerance stops rounding from counting a ball just pushed out to exactly one radius.
+  return dx * dx + dy * dy < ball.radius * ball.radius - TOUCH_EPSILON
 }
 
 function bounceWalls({ pos, vel, radius }: Ball): Ball {

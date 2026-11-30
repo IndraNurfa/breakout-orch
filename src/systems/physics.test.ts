@@ -85,23 +85,64 @@ describe("sub-steps", () => {
 })
 
 describe("paddle", () => {
-  const hitAt = (x: number) => step(withBall({ x, y: 550 }, { x: 0, y: BALL_SPEED }))
+  const hitAt = (x: number, y = 550) => step(withBall({ x, y }, { x: 0, y: BALL_SPEED }))
+  const angle = ({ x, y }: Vec2) => Math.atan2(x, -y)
 
-  it("sends a center hit straight up", () => {
+  it("paddle centre: sends the ball straight up", () => {
     const { vel } = hitAt(400).ball
     expect(vel.x).toBeCloseTo(0)
     expect(vel.y).toBeCloseTo(-BALL_SPEED)
   })
 
   it.each([
-    [350, -1],
-    [450, 1],
-  ])("sends an edge hit at x=%i out at 60 degrees", (x, side) => {
+    ["left", 350, -60],
+    ["right", 450, 60],
+  ])("paddle %s edge: sends a hit at x=%i out at %i degrees from vertical", (_, x, degrees) => {
     const { vel } = hitAt(x).ball
-    expect(Math.atan2(vel.x, -vel.y)).toBeCloseTo(side * MAX_PADDLE_ANGLE)
+    expect(angle(vel)).toBeCloseTo((degrees * Math.PI) / 180)
     expect(Math.hypot(vel.x, vel.y)).toBeCloseTo(BALL_SPEED)
   })
 
+  it.each([
+    [375, -30],
+    [425, 30],
+    [410, 12],
+  ])("paddle angle: is proportional to the offset (x=%i gives %i degrees)", (x, degrees) => {
+    expect(angle(hitAt(x).ball.vel)).toBeCloseTo((degrees * Math.PI) / 180)
+  })
+
+  it.each([
+    ["left", 344, -MAX_PADDLE_ANGLE],
+    ["right", 456, MAX_PADDLE_ANGLE],
+  ])("paddle %s corner: a hit beyond the edge is limited to 60 degrees", (_, x, expected) => {
+    expect(angle(hitAt(x).ball.vel)).toBeCloseTo(expected)
+  })
+
+  it("paddle bounce: places the ball on top of the paddle", () => {
+    expect(hitAt(420).ball.pos).toEqual({ x: 420, y: 552 })
+  })
+
+  it("paddle upper half: bounces a side contact above the middle", () => {
+    // Ends the step at y=562; the paddle's middle is y=567.
+    const { vel } = hitAt(345, 556).ball
+    expect(angle(vel)).toBeCloseTo(-MAX_PADDLE_ANGLE)
+  })
+
+  it("paddle lower half: contact falls through and the ball is lost", () => {
+    // Ends the first step at y=571, touching the left side below the middle.
+    let state = step(withBall({ x: 345, y: 565 }, { x: 0, y: BALL_SPEED }))
+    expect(state.ball.vel).toEqual({ x: 0, y: BALL_SPEED })
+    expect(state.ball.pos.y).toBeCloseTo(571)
+    state = step(state, {}, 0.2)
+    expect(state.lives).toBe(2)
+  })
+
+  it("paddle: no bounce while moving upward", () => {
+    const next = step(withBall({ x: 420, y: 560 }, { x: 60, y: -BALL_SPEED }))
+    expect(next.ball.vel).toEqual({ x: 60, y: -BALL_SPEED })
+    expect(next.ball.pos.x).toBeCloseTo(421)
+    expect(next.ball.pos.y).toBeCloseTo(554)
+  })
 })
 
 describe("paddle movement and clamping", () => {
@@ -148,29 +189,87 @@ describe("launch", () => {
 })
 
 describe("bricks", () => {
-  it("bounces vertically off the top of a brick", () => {
+  /** Steps a ball against a 2 hp brick spanning x 360..440, y 200..220. */
+  const against = (pos: Vec2, vel: Vec2) =>
+    step(withBall(pos, vel, { bricks: [brick(360, 200, 2), spare()] }))
+
+  it("brick top hit: reflects vertically, pushes the ball out and takes 1 hp", () => {
+    const next = against({ x: 400, y: 190 }, { x: 60, y: 300 })
+    expect(next.ball.vel).toEqual({ x: 60, y: -300 })
+    expect(next.ball.pos.x).toBeCloseTo(401)
+    expect(next.ball.pos.y).toBe(192)
+    expect(next.bricks[0].hp).toBe(1)
+  })
+
+  it("brick bottom hit: reflects vertically, pushes the ball out and takes 1 hp", () => {
+    const next = against({ x: 400, y: 230 }, { x: 60, y: -300 })
+    expect(next.ball.vel).toEqual({ x: 60, y: 300 })
+    expect(next.ball.pos.y).toBe(228)
+    expect(next.bricks[0].hp).toBe(1)
+  })
+
+  it("brick side hit: from the left reflects horizontally, pushes out and takes 1 hp", () => {
+    const next = against({ x: 350, y: 210 }, { x: 300, y: -30 })
+    expect(next.ball.vel).toEqual({ x: -300, y: -30 })
+    expect(next.ball.pos.x).toBe(352)
+    expect(next.ball.pos.y).toBeCloseTo(209.5)
+    expect(next.bricks[0].hp).toBe(1)
+  })
+
+  it("brick side hit: from the right reflects horizontally, pushes out and takes 1 hp", () => {
+    const next = against({ x: 450, y: 210 }, { x: -300, y: 30 })
+    expect(next.ball.vel).toEqual({ x: 300, y: 30 })
+    expect(next.ball.pos.x).toBe(448)
+    expect(next.bricks[0].hp).toBe(1)
+  })
+
+  it("brick side hit: chosen at a corner when the horizontal overlap is smaller", () => {
+    // Ends the step at (354, 205): overlap 2 horizontally, 13 vertically.
+    const next = against({ x: 349, y: 204 }, { x: 300, y: 60 })
+    expect(next.ball.vel).toEqual({ x: -300, y: 60 })
+    expect(next.ball.pos.x).toBe(352)
+  })
+
+  it("brick top hit: chosen at a corner when the vertical overlap is smaller", () => {
+    // Ends the step at (365, 194): overlap 13 horizontally, 2 vertically.
+    const next = against({ x: 360, y: 193 }, { x: 300, y: 60 })
+    expect(next.ball.vel).toEqual({ x: 300, y: -60 })
+    expect(next.ball.pos.y).toBe(192)
+  })
+
+  it("brick hit: only one brick per sub-step, even when two are touched", () => {
+    // One 5 px sub-step ends in the 4 px gap, touching both bricks.
+    const state = withBall(
+      { x: 441, y: 232 },
+      { x: 0, y: -300 },
+      { bricks: [brick(360, 200, 2), brick(444, 200, 2), spare()] },
+    )
+    const next = step(state)
+    expect(next.bricks.map((b) => b.hp)).toEqual([1, 2, 1])
+  })
+
+  it("brick side hit: pushed fully out despite rounding, so it takes only 1 hp", () => {
+    // Fractional coordinates where (right edge + radius) - right edge rounds to under 8.
+    const rect = { x: 219.30434782608697, y: 200, w: 29.217391304347824, h: 20 }
+    const state = withBall(
+      { x: rect.x + rect.w + 6, y: 218 },
+      { x: 0, y: -300 },
+      { bricks: [{ ...brick(0, 0, 3), rect }, spare()] },
+    )
+    const next = step(state, {}, 0.05)
+    expect(next.bricks[0].hp).toBe(2)
+    expect(next.ball.pos.y).toBeCloseTo(203)
+  })
+
+  it("destroys a 1 hp brick and scores 10", () => {
     const state = withBall(
       { x: 400, y: 190 },
       { x: 60, y: 300 },
       { bricks: [brick(360, 200), spare()] },
     )
     const next = step(state)
-    expect(next.ball.vel.y).toBeLessThan(0)
-    expect(next.ball.vel.x).toBeGreaterThan(0)
     expect(next.bricks[0].hp).toBe(0)
     expect(next.score).toBe(10)
-  })
-
-  it("bounces horizontally off the side of a brick", () => {
-    const state = withBall(
-      { x: 350, y: 210 },
-      { x: 300, y: -30 },
-      { bricks: [brick(360, 200), spare()] },
-    )
-    const next = step(state)
-    expect(next.ball.vel.x).toBeLessThan(0)
-    expect(next.ball.vel.y).toBeLessThan(0)
-    expect(next.bricks[0].hp).toBe(0)
   })
 
   it("takes one hp from a tough brick, recolors it and scores nothing", () => {
@@ -185,13 +284,17 @@ describe("bricks", () => {
     expect(next.score).toBe(0)
   })
 
-  it("passes through a destroyed brick", () => {
+  it("destroyed brick ignored: the ball passes through with no hit or score", () => {
     const state = withBall(
       { x: 400, y: 230 },
       { x: 0, y: -300 },
       { bricks: [brick(360, 200, 0), spare()] },
     )
-    expect(step(state).ball.vel.y).toBe(-300)
+    const next = step(state)
+    expect(next.ball.vel).toEqual({ x: 0, y: -300 })
+    expect(next.ball.pos.y).toBeCloseTo(225)
+    expect(next.bricks).toEqual(state.bricks)
+    expect(next.score).toBe(0)
   })
 
   it("wins when the last brick is destroyed", () => {
