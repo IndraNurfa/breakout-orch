@@ -93,6 +93,8 @@ Paddle 100x14 at y=560, 500 px/s. Ball radius 8, 360 px/s. Brick height 22, gap 
 | Should score, lives and level stay bright under the full-screen overlays? | Stage 1 behaviour kept: they are drawn first, so the 75% black overlay dims them on menu, paused, won and lost |
 | 'Space to launch' sits at y=330 with no backdrop | Kept; it would overlap bricks in a level with 11 or more rows (the loader allows 14). Shipped levels have 5 and 6 |
 | Text beyond what T7 lists | Stage 1 extras kept: control hints on the menu, final score on the lost and final win screens |
+| Is the T7 screen text exact wording? | Read as the content required; "Enter for the next level" is kept for "Enter for next level" |
+| Does the existing `hud.ts` meet T7 (re-check)? | Yes, no source change. Checked by review, build and test; visual check left for T9 |
 
 ## Stage 3 - render (T8)
 | Gap | Decision |
